@@ -82,7 +82,11 @@ export default function LoginPage() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              disabled={pending}
+              className="border border-[#D32F2F] bg-[#D32F2F] text-white hover:border-[#B71C1C] hover:bg-[#B71C1C] active:border-[#B71C1C] active:bg-[#B71C1C] disabled:border-transparent"
+            >
               {pending ? 'Đang đăng nhập…' : 'Đăng nhập'}
             </Button>
           </form>
