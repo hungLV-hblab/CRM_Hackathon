@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import {
   ENTRY_TYPE,
@@ -21,6 +21,7 @@ import { SourceViewer } from '@/components/provenance/source-viewer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { SectionCard } from '@/components/ui/section-card'
 import { api, ApiError } from '@/lib/api-client'
+import { localDateKey } from '@/lib/local-date'
 
 /**
  * "Dòng thời gian" — activities, stage changes and notes in ONE stream, newest first.
@@ -44,7 +45,14 @@ import { api, ApiError } from '@/lib/api-client'
  */
 export function TimelineSection({ companyId }: { companyId: string }) {
   const queryClient = useQueryClient()
-  const [form, setForm] = useState({ entryType: 'activity', description: '', occurredAt: today() })
+  // Starts empty and is filled after mount: the server renders in its own timezone (usually
+  // UTC), so a local-calendar default computed during SSR would not match the browser's first
+  // render between 00:00 and 06:59 in Vietnam and would trigger a hydration mismatch.
+  const [form, setForm] = useState({ entryType: 'activity', description: '', occurredAt: '' })
+
+  useEffect(() => {
+    setForm((current) => (current.occurredAt ? current : { ...current, occurredAt: today() }))
+  }, [])
 
   const timeline = useQuery({
     queryKey: ['timeline', companyId],
@@ -88,7 +96,7 @@ export function TimelineSection({ companyId }: { companyId: string }) {
       entryType: form.entryType as 'activity' | 'note',
       // A date input gives a day; the API stores an instant, so midday local time keeps the
       // day from sliding backwards once it is converted to UTC.
-      occurredAt: new Date(`${form.occurredAt}T12:00:00`).toISOString(),
+      occurredAt: new Date(`${form.occurredAt || today()}T12:00:00`).toISOString(),
       description: form.description,
     })
   }
@@ -190,7 +198,7 @@ function TimelineRow({
         <Badge tone={isSystem ? 'system' : 'neutral'}>
           {isSystem ? 'Do hệ thống thêm' : ENTRY_TYPE[entry.entryType]}
         </Badge>
-        <span className="tabular text-xs text-ink-600">{entry.occurredAt.slice(0, 10)}</span>
+        <span className="tabular text-xs text-ink-600">{localDateKey(new Date(entry.occurredAt))}</span>
         {entry.contactName && <span className="text-xs text-ink-600">· {entry.contactName}</span>}
       </div>
       <p className="text-sm text-ink-900">{entry.description}</p>
@@ -332,5 +340,5 @@ function indexClaims(observations: ObservationWithClaimsDto[]): Record<string, P
 }
 
 function today(): string {
-  return new Date().toISOString().slice(0, 10)
+  return localDateKey(new Date())
 }
